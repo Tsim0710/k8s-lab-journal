@@ -273,7 +273,13 @@ topics:
       временем.
     title: 'Prometheus изнутри: сбор метрик и экспортеры'
     area: Наблюдаемость
-    status: now
+    status: done
+    done: '2026-12-10'
+    weak: >-
+      Развести kube-state-metrics (состояние объектов API) и cAdvisor (реальное потребление
+      контейнера из cgroups); двойная цепочка выбора ServiceMonitor (Prometheus CR → ServiceMonitor
+      → Service → имя порта vs path /metrics); проверка при up=1 и пустом графике (curl /metrics
+      и лейблы запроса vs проверка записи в TSDB через count by (job) (up == 1)).
     brief: >-
       Prometheus сам ходит за цифрами: по расписанию опрашивает по HTTP страницы `/metrics` у
       сервисов и экспортеров — это модель pull. Кого опрашивать, он узнаёт из Kubernetes: в
@@ -352,7 +358,7 @@ topics:
       определена, а потерю телеметрии проверяют отдельно.
     title: 'PromQL и Grafana: запросы и дашборды'
     area: Наблюдаемость
-    status: todo
+    status: now
     brief: >-
       PromQL — язык вопросов к Prometheus. Счётчик только растёт, поэтому у него смотрят не значение, а
       скорость — `rate()`. Gauge — текущее значение, его берут как есть. Задержку считают из гистограммы:
