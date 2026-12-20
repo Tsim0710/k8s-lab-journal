@@ -275,11 +275,14 @@ topics:
     area: Наблюдаемость
     status: done
     done: '2026-12-10'
+    repeats:
+      - date: '2026-12-20'
+        clean: false
     weak: >-
-      Развести kube-state-metrics (состояние объектов API) и cAdvisor (реальное потребление
-      контейнера из cgroups); двойная цепочка выбора ServiceMonitor (Prometheus CR → ServiceMonitor
-      → Service → имя порта vs path /metrics); проверка при up=1 и пустом графике (curl /metrics
-      и лейблы запроса vs проверка записи в TSDB через count by (job) (up == 1)).
+      Матрёшка ServiceMonitor (метка release: kube-prometheus-stack на ServiceMonitor для Prometheus CR,
+      имя порта metrics вместо числа 9090); логика при up=1 и пустом графике (up=1 уже значит HTTP 200
+      на /metrics → проверить содержимое curl /metrics, лейблы в PromQL и запись в TSDB через
+      count by (job) (up == 1)).
     brief: >-
       Prometheus сам ходит за цифрами: по расписанию опрашивает по HTTP страницы `/metrics` у
       сервисов и экспортеров — это модель pull. Кого опрашивать, он узнаёт из Kubernetes: в
