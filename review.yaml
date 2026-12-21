@@ -156,6 +156,15 @@ topics:
     area: Кластер
     status: done
     done: '2026-11-09'
+    repeats:
+      - date: '2026-12-21'
+        clean: false
+    weak: >-
+      Порядок эстафеты при scale (apiserver → controller-manager [Deployment → ReplicaSet → Pod]
+      → scheduler [nodeName] → kubelet → containerd); Raft-кворум и split-brain (из 3 мастеров
+      для записи нужно 2, при падении 2 из 3 запись встаёт); роли keepalived (плавающий VIP /
+      alias IP через REST API GCP) vs HAProxy (балансировка на все живые apiserver по /readyz);
+      путь /etc/kubernetes/manifests и mirror-под.
     brief: >-
       Кластер — это apiserver, через который ходят все, etcd, где лежит всё состояние, и контроллеры,
       которые в цикле доводят «как есть» до «как должно быть». В kubeadm сам control plane — статические
