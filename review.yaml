@@ -289,10 +289,9 @@ topics:
       - date: '2026-12-20'
         clean: false
     weak: >-
-      Матрёшка ServiceMonitor (метка release: kube-prometheus-stack на ServiceMonitor для Prometheus CR,
-      имя порта metrics вместо числа 9090); логика при up=1 и пустом графике (up=1 уже значит HTTP 200
-      на /metrics → проверить содержимое curl /metrics, лейблы в PromQL и запись в TSDB через
-      count by (job) (up == 1)).
+      Матрёшка ServiceMonitor (метка release: kube-prometheus-stack для Prometheus CR; не путать
+      имя порта metrics с path /metrics); не забывать kube-state-metrics (→ apiserver) рядом с
+      cAdvisor при вопросах про рестарты/OOMKilled. (curl /metrics + TSDB и cAdvisor/cgroups — ок!)
     brief: >-
       Prometheus сам ходит за цифрами: по расписанию опрашивает по HTTP страницы `/metrics` у
       сервисов и экспортеров — это модель pull. Кого опрашивать, он узнаёт из Kubernetes: в
@@ -374,10 +373,10 @@ topics:
     status: done
     done: '2026-12-20'
     weak: >-
-      Порядок sum(rate(...)) и почему обратный порядок даёт фейковый скачок при рестарте пода;
-      запомнить формулу histogram_quantile(0.99, sum by (le) (rate(..._bucket[5m]))) и дробь доли
-      быстрых ответов (_bucket{le="0.25"} / _count); or vector(0) против No data и отличие
-      «нет 5xx» от «нет трафика»; производительность как вторая польза recording rules.
+      RPS = Requests Per Second; working_set vs usage (файловый кэш Linux, НЕ requests из YAML);
+      почему Histogram, а не Summary для нескольких подов (p99 нельзя усреднять); дашборды кодом
+      (ConfigMap + sidecar + CI) и одни recording rules для дашборда и алертов; or vector(0) против
+      No data. (sum(rate) и sum by (le) — ок!)
     brief: >-
       PromQL — язык вопросов к Prometheus. Счётчик только растёт, поэтому у него смотрят не значение, а
       скорость — `rate()`. Gauge — текущее значение, его берут как есть. Задержку считают из гистограммы:
@@ -476,10 +475,10 @@ topics:
     status: done
     done: '2026-12-20'
     weak: >-
-      Уверенно разводить blackbox-exporter (синтетические пробы снаружи) и Watchdog (внешний
-      heartbeat мониторинга); отличать подтверждение восстановления пути (первый HTTP 200 от
-      клиентской пробы) от снятия алерта (RESOLVED после очистки 5-минутного окна); освежить
-      group_wait / group_interval / repeat_interval и promtool test rules.
+      Точные термины: inhibit (автоглушилка) vs silence (ручная заглушка), heartbeat + Watchdog;
+      как возможны 0 ошибок внутри приложения при мёртвом сервисе (запрос не доходит до порта/обработчика)
+      и что blackbox-exporter работает автоматически как метрика probe_success; объяснять SLO /
+      Error Budget / Burn Rate и два окна (быстрый RESOLVED) своими словами без подсматривания.
     brief: >-
       Prometheus вычисляет условия срабатывания. Alertmanager группирует алерты и доставляет
       их дежурному, а ссылка на runbook даёт порядок разбора. На `3-6` связали срочность
