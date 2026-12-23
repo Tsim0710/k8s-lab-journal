@@ -336,19 +336,24 @@ blocks:
     status: todo
 - id: b5
   num: '5'
-  title: Безопасность
-  days: 3 дня
-  target: до 27.11
+  title: Безопасность и секреты
+  days: 4 дня
+  target: по Навигатору
   why: >-
-    Закрыть дыры из docs/13-security.md. Sealed Secrets заодно делают переезд воспроизводимым: пароли
-    тоже едут через git.
+    Закрыть дыры из docs/13-security.md и ключевой блок резюме P0-1: секреты доставляются из HashiCorp Vault
+    через External Secrets Operator без хранения паролей в Git, прикладные namespace под Pod Security,
+    база закрыта NetworkPolicy.
   done_when: >-
-    Все секреты в git зашифрованы, прикладные namespace под Pod Security baseline, data закрыт NetworkPolicy.
+    Секреты подтягиваются из Vault через ESO, прикладные namespace под Pod Security baseline/restricted,
+    data закрыт NetworkPolicy, Hubble показывает дропы.
   steps:
   - id: 5-1
-    title: 'Sealed Secrets: ручные секреты в git'
-    hours: 3
+    title: 'HashiCorp Vault + External Secrets Operator (и сравнение с Sealed Secrets)'
+    hours: 4
     status: todo
+    note: >-
+      приоритет P0-1 резюме: K8s Auth (ServiceAccount JWT → TokenReview), ClusterSecretStore и ExternalSecret
+      для сервиса notes, проверка ротации секрета и доставки в под
   - id: 5-2
     title: 'Pod Security: warn → enforce по namespace'
     hours: 3
@@ -420,12 +425,12 @@ blocks:
       два apply одновременно
 - id: b7
   num: '7'
-  title: Загашник
-  days: по желанию
-  target: после 20.11
+  title: Загашник (заморожено до зелёной защиты S0 и P0)
+  days: заморожено
+  target: после P0 🟢
   why: >-
-    Когда основное пройдено и до конца триала остаётся время. Виртуализацию (KVM, Proxmox) сюда не берём:
-    мало весит на собесе и съедает время.
+    Строго заморожено, чтобы не размывать фокус подготовки на Middle/Middle+. Открывать только после того,
+    как все блоки S0 и P0 в трекере защиты закрыты в зелёный статус.
   done_when: —
   steps:
   - id: 7-1
@@ -441,7 +446,7 @@ blocks:
     title: 'Kyverno: политики вместо договорённостей'
     status: todo
   - id: 7-5
-    title: Vault + External Secrets
+    title: 'Sealed Secrets: зашифрованные секреты в git (альтернатива ESO)'
     status: todo
   - id: 7-6
     title: 'Velero: бэкап объектов и PVC'

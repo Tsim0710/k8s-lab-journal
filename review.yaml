@@ -1493,7 +1493,7 @@ topics:
         Сети для DevOps, M18 «Диагностика, наблюдаемость, производительность» · § 1 «Лестница
         диагностики».
     seen: [situations/node-unreachable, situations/disk-full, situations/dns-slow, situations/site-down, runbooks/triage, runbooks/disk]
-    drill: ['k8s: troubleshooting', 'сети: diagnostics', 'linux: systemd, logs, performance']
+    drill: ['k8s: troubleshooting', 'networks: diagnostics', 'linux: systemd, logs, performance']
 
   - id: 15
     practice: >-
@@ -1773,7 +1773,7 @@ topics:
       - >-
         Сети для DevOps, M7 «DNS» · раздел о порядке резолва и кэшировании.
     seen: [situations/dns-slow]
-    drill: ['k8s: labels-selectors, services, cluster-dns', 'сети: dns']
+    drill: ['k8s: labels-selectors, services, cluster-dns', 'networks: dns']
 
   - id: 18
     practice: >-
@@ -1857,7 +1857,7 @@ topics:
         Сети для DevOps, M13 «Linux network internals» и M14 «Контейнерные сети (Docker)» ·
         найди namespace и veth, затем сопоставь с Cilium из M9.
     seen: []
-    drill: ['k8s: cluster-networking', 'сети: linux-netns, container-networking']
+    drill: ['k8s: cluster-networking', 'networks: linux-netns, container-networking']
 
   - id: 19
     practice: >-
@@ -1956,7 +1956,7 @@ topics:
         Сети для DevOps, M9 «TLS / HTTPS / сертификаты» и M11 «Прокси, CDN, anycast» · сверяй
         два TLS-соединения и роль прокси.
     seen: [situations/site-down, runbooks/ingress, runbooks/certificates]
-    drill: ['k8s: ingress', 'сети: tls, http, proxy-cdn, load-balancing']
+    drill: ['k8s: ingress', 'networks: tls, http, proxy-cdn, load-balancing']
 
   - id: 20
     practice: >-
@@ -2030,7 +2030,7 @@ topics:
         «Маршрутизация», M6 «TCP / UDP / порты», M7 «DNS» · открой один модуль по пропущенному
         звену упражнения.
     seen: []
-    drill: ['сети: osi-model, ipv4-addressing, ethernet-arp, dhcp, routing, bgp-ospf, nat, tcp-udp, ipv6']
+    drill: ['networks: osi-model, ipv4-addressing, ethernet-arp, dhcp, routing, bgp-ospf, nat, tcp-udp, ipv6']
 
   - id: 21
     practice: >-
@@ -2121,7 +2121,7 @@ topics:
         Сети для DevOps, «Чекпоинт Фазы 4 — сквозной путь пакета» · проследи путь от клиента до
         облачной VM.
     seen: []
-    drill: ['сети: vpn-tunnels, firewall, cloud-vpc', 'terraform: core-workflow, state, modules', 'gcp: iam, networking']
+    drill: ['networks: vpn-tunnels, firewall, cloud-vpc', 'terraform: core-workflow, state, modules', 'gcp: iam, networking']
 
   - id: 22
     practice: >-
@@ -2215,3 +2215,349 @@ topics:
         Kubernetes (k8s-cheatsheet), M25 «Service Mesh» · «Ситуации»: mTLS, sidecar и ambient.
     seen: []
     drill: ['k8s: crd-operators, ebpf-cilium, service-mesh']
+
+  - id: 23
+    practice: >-
+      На сервере с базой вырос Load Average, пользователи жалуются на задержки, а свободной
+      памяти в колонке `free` почти ноль. Разложи 5-минутный триаж по CPU, памяти, дискам и сети,
+      объясни разницу `free` против `available` (и `usage` против `working_set` в cgroups) и
+      назови, как проверить, не держит ли место удалённый открытый файл или исчерпанный inotify.
+    practice_check: >-
+      Сначала оцени масштаб и недавние выкатки, затем пройди USE по ресурсам: `uptime`/`vmstat 1`,
+      `free -m` (`available` учитывает освобождаемый page cache, как и `working_set` отсекает
+      неактивный файловый кэш в контейнере), `dmesg -T` на OOM Killer, `iostat -xz 1` на `%iowait`
+      и `await`, `ss -s` по сокетам. Удалённые открытые файлы выдаёт `lsof +L1`, занятые экземпляры
+      inotify — подсчёт по `/proc/*/fdinfo`.
+    title: 'Linux в проде: память, page cache, диски и 5-минутный триаж'
+    area: Система
+    status: todo
+    brief: >-
+      Ядро Linux использует свободную оперативную память под файловый кэш (page cache), чтобы не
+      ходить лишний раз на диск, и мгновенно отдаёт её приложениям при нехватке. Поэтому смотреть
+      надо на `available`, а в контейнере — на `working_set`, а не `usage`. Когда памяти реально
+      не хватает, OOM Killer ядра убивает процесс с кодом 137, оставляя запись в `dmesg`. При
+      жалобах на тормоза дежурный за 5 минут проверяет четыре узких места: процессор, память,
+      ожидание диска (`iowait`) и сеть, не гадая наугад.
+    steps: [1-8, 2-3]
+    step_focus:
+      1-8: >-
+        Вспомни диагностику системных демонов на ноде через `systemctl`, `journalctl` и влияние
+        рассинхрона часов на TLS-сертификаты.
+      2-3: >-
+        Сверь, как исчерпание лимита `inotify` ломало поды на ноде и как вывели метрику занятых
+        экземпляров.
+    read:
+      - title: Linux Performance Analysis in 60,000 Milliseconds — Brendan Gregg
+        url: https://netflixtechblog.com/linux-performance-analysis-in-60-000-milliseconds-accc10403c55
+        note: >-
+          Классическая десятка команд первых 60 секунд на тормозящем Linux-сервере: от `uptime` и
+          `dmesg` до `vmstat`, `iostat` и `sar`.
+        lang: en
+        min: 10
+    questions:
+      - q: Почему в `free -m` колонка `free` почти нулевая, а серверу хватает памяти?
+        a: >-
+          Свободную RAM ядро пускает под page cache и буферы чтения диска. При запросе памяти от
+          процесса чистые страницы кэша освобождаются сразу, поэтому реальный запас показывает
+          колонка `available`. В cgroups контейнера по той же причине смотрят `working_set`, а не
+          общий `usage`.
+      - q: Кто убивает контейнер по OOM и где искать улики?
+        a: >-
+          Убивает OOM Killer ядра Linux при упоре в `limits.memory` cgroup контейнера или при
+          исчерпании памяти всей ноды. Процесс получает `SIGKILL` (exit code 137), запись остаётся
+          в `dmesg -T` на ноде, а kubelet видит завершение и ставит статус `OOMKilled`.
+      - q: На диске `df -h` показывает 99%, а `du -sh` по папкам находит только половину. Где место?
+        a: >-
+          Большой лог-файл удалили через `rm`, пока процесс продолжает держать его файловый
+          дескриптор открытым: имя из каталога исчезло, но блоки на диске заняты до закрытия
+          дескриптора. Найти виновника — `lsof +L1`, освободить без рестарта — обнулить через
+          `: > /proc/<pid>/fd/<n>` или послать процессу сигнал переоткрытия логов.
+      - q: Какие первые команды запускаешь на Linux-сервере при жалобе «всё тормозит»?
+        a: >-
+          `uptime` (динамика Load Average), `dmesg -T | tail` (OOM, ошибки диска и сети),
+          `vmstat 1` (очередь процессов `r`, свопинг `si`/`so`), `iostat -xz 1` (`await`, `%util`
+          дисков), `pidstat 1` или `top` (конкретный процесс) и `ss -s` (состояние TCP-сокетов).
+    lab: ['06-troubleshooting — «На ноде»', '12-operations — «Поломки ноды»']
+    gdoc: []
+    seen: [runbooks/inotify, runbooks/disk, runbooks/node-pressure]
+    drill: ['linux: performance, cgroups-namespaces, filesystem, processes, logs']
+
+  - id: 24
+    practice: >-
+      В 09:00 `PGDATA` продовой базы заполнилась на 99%. Назови порядок действий до и после
+      спасения места, объясни, почему нельзя удалять файлы из `pg_wal` руками, как мёртвый слот
+      репликации раздувает диск и чем режим `transaction` в PgBouncer ограничивает приложение.
+    practice_check: >-
+      Сначала расширь том или освободи безопасное место вне `PGDATA` (старые логи ОС, временные
+      файлы), ни в коем случае не удаляя `pg_wal` руками — иначе сломаешь восстановление базы.
+      Затем проверь `pg_replication_slots` на `active = false`, `pg_stat_archiver` на ошибки
+      архивации WAL и долгие транзакции в `pg_stat_activity`; подстрахуйся лимитом
+      `max_slot_wal_keep_size`. В PgBouncer `transaction` соединение возвращается в пул после
+      каждого `COMMIT`, поэтому нельзя полагаться на сессионные `SET`, advisory locks и обычные
+      prepared statements без поддержки протокола пулера.
+    title: 'PostgreSQL и CloudNativePG: WAL, репликация, PITR, PgBouncer'
+    area: Данные
+    status: todo
+    brief: >-
+      Любое изменение в PostgreSQL сначала последовательно пишется в журнал предзаписи (WAL) на
+      диск и только потом фоном сбрасывается в файлы таблиц. Из потока WAL строятся и реплики
+      (streaming replication), и восстановление на любую секунду в прошлом (PITR = базовый снимок
+      плюс архив WAL в объектном хранилище). CloudNativePG управляет кластером Postgres прямо через
+      Kubernetes API без внешнего Patroni, переключая Service `-rw` на нового лидера при отказе.
+      Перед базой ставят PgBouncer, чтобы сотни коротких коннектов подов не съедали память Postgres.
+    steps: [4-1, 4-3, 4-4, 4-5, 4-6]
+    step_focus:
+      4-1: >-
+        Будущий шаг: развернуть кластер CNPG из 3 инстансов и проверить потоковую репликацию и
+        слоты.
+      4-3: >-
+        Будущий шаг: настроить непрерывный архив WAL и base backup в GCS без статических ключей.
+      4-4: >-
+        Будущий шаг: выполнить `DROP TABLE` и восстановить базу на момент до удаления (PITR).
+      4-5: >-
+        Будущий шаг: измерить разницу планового switchover и аварийного failover при убийстве
+        primary.
+      4-6: >-
+        Будущий шаг: включить PgBouncer и локализовать тяжёлые запросы по `pg_stat_statements`.
+    read:
+      - title: CloudNativePG — Architecture
+        url: https://cloudnative-pg.io/documentation/current/architecture/
+        note: >-
+          Как оператор управляет primary и репликами без StatefulSet, зачем нужны сервисы `-rw` и
+          `-ro` и как устроен failover.
+        lang: en
+        min: 10
+    questions:
+      - q: Зачем нужен слот репликации и чем он опасен, если реплика умерла?
+        a: >-
+          Слот гарантирует, что primary не удалит сегменты WAL, которые реплика ещё не забрала.
+          Если реплика погибла, а слот остался (`active = false`), primary копит WAL бесконечно,
+          пока диск `PGDATA` не забьётся на 100% и база не встанет в PANIC. Защита — алерт на
+          неактивные слоты, рост лага и лимит `max_slot_wal_keep_size`.
+      - q: Как восстановить базу «на 5 минут до случайного DROP TABLE» (PITR)?
+        a: >-
+          Одной реплики мало — `DROP TABLE` мгновенно реплицируется на все узлы. Нужны физический
+          base backup, сделанный до аварии, и непрерывный архив WAL в S3/GCS: поднимается новый
+          кластер, накатывается base backup и проигрываются сегменты WAL строго до целевого
+          `recovery_target_time`.
+      - q: Чем failover отличается от switchover и что значат RPO и RTO?
+        a: >-
+          Switchover — плановая передача лидерства без потери транзакций (`RPO = 0`). Failover —
+          аварийный подъём реплики при внезапной смерти primary: при асинхронной репликации можно
+          потерять хвост неотправленных байт WAL (`RPO > 0`). `RTO` — сколько секунд или минут
+          сервис не мог писать в базу до завершения переключения.
+      - q: Зачем перед Postgres ставить PgBouncer и чем отличаются режимы session и transaction?
+        a: >-
+          Каждый клиентский коннект в Postgres — отдельный процесс ОС с заметным расходом памяти и
+          накладными расходами. В `session` серверное соединение закреплено за клиентом до
+          дисконнекта; в `transaction` оно отдаётся клиенту только на время одной транзакции, что
+          позволяет держать тысячи клиентов на десятке реальных соединений к БД, но запрещает
+          сессионное состояние между транзакциями.
+    lab: ['08-databases — целиком']
+    gdoc: []
+    seen: []
+    drill: ['k8s: storage, crd-operators']
+
+  - id: 25
+    practice: >-
+      Очередь заказов в RabbitMQ резко растёт, память брокера подбирается к порогу, а часть
+      сообщений зациклилась после ошибки парсинга в воркере. Объясни, как настроить подтверждения
+      (`ack`), `prefetch`, обработку ядовитых сообщений (`DLQ`) и автомасштабирование воркеров
+      через KEDA, а для кэша Redis — разницу `allkeys-lru` и `volatile-lru`.
+    practice_check: >-
+      Воркер шлёт ручной `ack` только после записи результата; `prefetch` ограничивает пачку
+      неподтверждённых сообщений на один под. Ядовитое сообщение после лимита попыток отклоняется
+      без бесконечного `requeue` и уходит через Dead Letter Exchange в `DLQ` под алерт. KEDA
+      `ScaledObject` масштабирует Deployment по длине очереди вплоть до нуля. В Redis при упоре в
+      `maxmemory` политика `volatile-lru` вытесняет только ключи с TTL, а `allkeys-lru` — любые
+      давно не читавшиеся ключи (подходит чистому кэшу).
+    title: 'Кэш и очереди: Redis, RabbitMQ и KEDA'
+    area: Данные
+    status: todo
+    brief: >-
+      Redis держит горячие данные в оперативной памяти: для чистого кэша главное — задать потолок
+      `maxmemory` и политику вытеснения, а за отказоустойчивостью следит Sentinel. RabbitMQ
+      развязывает сервисы во времени через очереди: продюсер кидает событие в exchange, брокер
+      маршрутизирует его в очередь и хранит до явного `ack` от воркера. Обычный HPA по CPU плохо
+      видит забитую очередь, если воркеры ждут внешний I/O, поэтому KEDA масштабирует поды прямо
+      по числу сообщений в брокере.
+    steps: [Q-1, Q-2, Q-3, Q-4]
+    step_focus:
+      Q-1: >-
+        Будущий шаг: настроить `maxmemory`, политику вытеснения и алерты на память и evictions.
+      Q-2: >-
+        Будущий шаг: поднять Redis с репликой и Sentinel, убить master и замерить переключение.
+      Q-3: >-
+        Будущий шаг: пройти сценарии упавшего консьюмера без `ack` и ядовитого сообщения с `DLQ`.
+      Q-4: >-
+        Будущий шаг: настроить `ScaledObject` KEDA по длине очереди против обычного HPA.
+    read:
+      - title: KEDA — Concepts Overview
+        url: https://keda.sh/docs/latest/concepts/
+        note: >-
+          Как KEDA подаёт внешние метрики очереди в HPA и самостоятельно управляет активацией от 0
+          до 1 реплики.
+        lang: en
+        min: 7
+    questions:
+      - q: Чем отличаются RDB и AOF в Redis и что будет при достижении maxmemory?
+        a: >-
+          RDB делает периодический бинарный снимок памяти (компактно, но при сбое теряются минуты),
+          AOF дописывает команды изменения на диск (меньше потерь, файл крупнее). При упоре в
+          `maxmemory` с политикой `noeviction` записи падают с ошибкой OOM; с `allkeys-lru` или
+          `volatile-lru` Redis вытесняет старые ключи.
+      - q: Что случится с сообщением в RabbitMQ, если под воркера убили по OOM до отправки ack?
+        a: >-
+          При выключенном `auto-ack` брокер заметит разрыв TCP-соединения консьюмера и вернёт
+          неподтверждённое сообщение обратно в очередь для другого воркера. Поэтому обработка на
+          стороне консьюмера обязана быть идемпотентной (доставка at-least-once).
+      - q: Зачем нужен Dead Letter Queue (DLQ) и чем Quorum Queue лучше Classic?
+        a: >-
+          Если сообщение битое («ядовитое») и роняет воркер при каждой попытке, бесконечный
+          `requeue` положит всех консьюмеров; `DLQ` откладывает такие сообщения в карантин для
+          разбора. Quorum Queue реплицирует данные между узлами брокера по алгоритму Raft,
+          гарантируя сохранность подтверждённых сообщений при падении ноды.
+      - q: Почему для воркеров очередей берут KEDA, а не обычный HPA по CPU?
+        a: >-
+          Воркер может ждать ответа внешней БД или HTTP API почти с нулевым CPU, пока очередь
+          копится тысячами сообщений. KEDA читает метрику длины очереди напрямую из RabbitMQ,
+          умеет будить сервис с `0` реплик при появлении первого сообщения и передаёт масштаб в HPA.
+    lab: ['07-microservices-otel-demo — «Синхронное и асинхронное»']
+    gdoc: []
+    seen: []
+    drill: ['k8s: autoscaling, crd-operators']
+
+  - id: 26
+    practice: >-
+      Проследи полный путь секрета от HashiCorp Vault до переменной окружения или файла в поде
+      через External Secrets Operator: как ESO аутентифицируется в Vault без зашитого токена, что
+      происходит при рестарте Vault (seal/unseal) и как доставить обновлённый пароль в уже
+      работающее приложение.
+    practice_check: >-
+      ESO берёт JWT-токен ServiceAccount пода/контроллера и отправляет его в Kubernetes Auth метод
+      Vault; Vault проверяет подпись токена у `kube-apiserver` через `TokenReview` API и выдаёт
+      короткоживущий Vault-токен по роли и политике. По `ExternalSecret` оператор создаёт обычный
+      `Secret` в namespace. После рестарта Vault стартует запечатанным (sealed) — в проде ключ
+      расшифровки master key автоматически берётся из облачного KMS (auto-unseal). При ротации
+      файлы из смонтированного volume обновляет kubelet, а для `env` нужен рестарт подов (например,
+      через Reloader) или чтение файла приложением.
+    title: 'Секреты в проде: HashiCorp Vault и External Secrets Operator'
+    area: Безопасность
+    status: todo
+    brief: >-
+      Хранить пароли в Git даже зашифрованными неудобно для централизованной ротации и аудита.
+      HashiCorp Vault хранит все секреты в одном защищённом месте с политиками доступа и журналом
+      кто что читал, а External Secrets Operator (ESO) внутри кластера по расписанию забирает
+      нужные ключи и синхронизирует их в обычные Kubernetes Secret. Приложению не нужно знать про
+      API Vault, а в Git лежат только декларативные ссылки `ExternalSecret` без единого байта
+      настоящих паролей.
+    steps: [5-1]
+    step_focus:
+      5-1: >-
+        Будущий шаг: поднять Vault + ESO, настроить Kubernetes Auth, `ClusterSecretStore` и
+        перевести секреты `notes` на `ExternalSecret` с проверкой ротации.
+    read:
+      - title: External Secrets Operator — Introduction
+        url: https://external-secrets.io/latest/introduction/overview/
+        note: >-
+          Роли `SecretStore`/`ClusterSecretStore` и `ExternalSecret`: как оператор связывает Vault
+          и Kubernetes Secret.
+        lang: en
+        min: 6
+      - title: HashiCorp Vault — Seal/Unseal & Kubernetes Auth
+        url: https://developer.hashicorp.com/vault/docs/concepts/seal
+        note: >-
+          Почему Vault стартует запечатанным и чем Shamir keys отличаются от облачного KMS
+          auto-unseal.
+        lang: en
+        min: 6
+    questions:
+      - q: Чем связка Vault + ESO лучше Sealed Secrets и Vault Agent Sidecar?
+        a: >-
+          В Sealed Secrets секрет зашифрован ключом конкретного кластера и лежит в Git: для ротации
+          нужен новый коммит, а при пересборке кластера без старого ключа манифесты не прочитаются.
+          Vault Agent Sidecar добавляет лишние контейнеры по памяти и CPU в каждый под. ESO — один
+          лёгкий контроллер на кластер, создающий штатные K8s Secret, с централизованной ротацией в
+          Vault без коммитов в Git.
+      - q: Как работает Kubernetes Auth в Vault — откуда Vault знает, что токен пода настоящий?
+        a: >-
+          Клиент (ESO) предъявляет свой ServiceAccount JWT-токен. Vault обращается с этим JWT к
+          `kube-apiserver` по API `TokenReview`; API-сервер подтверждает подлинность, имя
+          ServiceAccount и namespace, после чего Vault сопоставляет их с настроенной ролью и выдаёт
+          токен с нужной ACL-политикой.
+      - q: Что значит «Vault запечатан (sealed)» и как делают auto-unseal в проде?
+        a: >-
+          На диске данные Vault зашифрованы ключом шифрования, тот — master key, а сам master key
+          при старте процесса заблокирован. Ручной ввод долей ключа Шамира (3 из 5) после каждого
+          рестарта пода не годится для HA, поэтому в проде включают auto-unseal через облачный KMS
+          (AWS KMS / GCP Cloud KMS), и узлы на Raft-хранилище распечатываются сами при старте.
+    lab: ['13-security — «Секреты в git»']
+    gdoc: []
+    seen: []
+    drill: ['k8s: config-secrets, rbac', 'cicd: secrets-management']
+
+  - id: 27
+    practice: >-
+      Кто-то руками добавил правило firewall в облаке и создал отдельный бакет вне кода, а в
+      репозитории нужно перенести ресурс внутрь модуля без пересоздания. Объясни порядок работы со
+      state в Terraform (`plan`, `import`, `moved`, state lock). Затем сравни `git merge`,
+      `git rebase` и `git cherry-pick` и объясни идемпотентность в Ansible.
+    practice_check: >-
+      Плановый `terraform plan` в CI ловит ручной дрейф; чужой бакет описывают в `.tf` и заводят в
+      state через `terraform import` (или `import {}` блок) до `apply`, добиваясь пустого diff;
+      перенос в модуль без удаления ресурса оформляют блоком `moved` (или `terraform state mv`).
+      Lock в GCS/S3 защищает state от двух параллельных `apply`. В Git `merge` сохраняет ветвление
+      merge-коммитом, `rebase` переписывает коммиты на новую базу с новыми SHA (в общих ветках
+      опасен), `cherry-pick` переносит один конкретный коммит. В Ansible идемпотентные модули
+      (`template`, `apt`) приводят узел к целевому состоянию и при повторе дают `changed=0`, а
+      handlers перезапускают демон только при реальном изменении конфига.
+    title: 'IaC и Git на уровне Middle: Terraform state/import, Ansible, ветвление'
+    area: Платформа
+    status: todo
+    brief: >-
+      Terraform хранит соответствие между кодом и реальными объектами облака в файле state в
+      удалённом бакете с блокировкой. Взрослая работа с Terraform — уметь без удаления живой базы
+      или сети втянуть ручной ресурс через `import` и рефакторить модули через `moved`. Ansible
+      настраивает ОС внутри машин по SSH: его сила — декларативная идемпотентность (`template` +
+      `handlers` + проверка `--check --diff`). А чистая работа в команде держится на точном
+      понимании истории коммитов в Git.
+    steps: [6-4, 6-7]
+    step_focus:
+      6-4: >-
+        Будущий шаг: заменить bash-скрипты подготовки нод на идемпотентную роль Ansible с Jinja2-шаблонами.
+      6-7: >-
+        Будущий шаг: отработать на живом проекте ловлю дрейфа, `terraform import`, `moved` и
+        блокировку state при двух параллельных запусках.
+    read:
+      - title: Terraform — Refactoring (moved blocks)
+        url: https://developer.hashicorp.com/terraform/language/modules/develop/refactoring
+        note: >-
+          Как переименовывать ресурсы и выносить их в модули без `destroy/create` в плане.
+        lang: en
+        min: 7
+    questions:
+      - q: Чем отличаются git merge, git rebase и git cherry-pick?
+        a: >-
+          `git merge` сливает две ветки, сохраняя подлинную историю и создавая merge-коммит.
+          `git rebase` переносит коммиты твоей ветки поверх свежей базы, создавая новые SHA и
+          линейную историю — его делают только в своей ветке до слияния, а пушат с
+          `--force-with-lease`. `git cherry-pick` копирует ровно один выбранный коммит в текущую
+          ветку (например, точечный хотфикс в релиз).
+      - q: Как завести созданный руками облачный ресурс в Terraform и как вынести ресурс в модуль без удаления?
+        a: >-
+          Для ручного ресурса пишут описание в коде, выполняют `terraform import` (или декларативный
+          блок `import`) и доводят код до `No changes` в `terraform plan`. При переносе существующего
+          ресурса в модуль добавляют блок `moved { from = ... to = module.x... }`, чтобы Terraform
+          обновил адрес в state вместо удаления и пересоздания объекта.
+      - q: Почему в Ansible предпочитают модуль template вместо shell и lineinfile и зачем нужны handlers?
+        a: >-
+          `shell` не идемпотентен по умолчанию, а `lineinfile` хрупок при изменении соседних строк и
+          оставляет мусор от прошлых правок. `template` рендерит файл целиком из Jinja2 как единый
+          источник правды, проверяется через `--check --diff` и через `notify` вызывает `handler`
+          (например, рестарт `containerd`) ровно один раз в конце плейбука и только если файл
+          реально изменился.
+    lab: ['09-ci-terraform — целиком']
+    gdoc: []
+    seen: []
+    drill: ['terraform: state, import-refactor, lifecycle, backends', 'ansible: idempotency, roles, templates, vault', 'git: merge-rebase, workflows']
+
