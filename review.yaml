@@ -588,7 +588,13 @@ topics:
       Secret расшифровался.
     title: 'Данные кластера: etcd, шифрование, бэкап'
     area: Кластер
-    status: now
+    status: done
+    done: '2026-12-23'
+    weak: >-
+      Метрика задержки диска etcd_disk_wal_fsync_duration_seconds (p99); 3 шага спасения NOSPACE
+      (compact → defrag по одному с фолловеров → etcdctl alarm disarm); 410 Gone — штатная
+      перечитка LIST+WATCH после компакции, не авария; зачем --bump-revision + --mark-compacted
+      при восстановлении и роль /etc/kubernetes/pki/.
     brief: >-
       etcd — база, где Kubernetes хранит всё: каждый под, секрет и настройку. apiserver — вежливый
       посредник перед ней: проверяет права и формат, а хранит etcd. Потерял etcd — потерял кластер, даже
@@ -684,7 +690,7 @@ topics:
       последнюю известную рабочую версию, совместимую со схемой базы.
     title: 'CD и GitOps: ArgoCD, Kustomize, stage → prod'
     area: Выкатка
-    status: todo
+    status: now
     brief: >-
       GitOps — состояние кластера описано в git, а агент внутри кластера сам тянет его и сверяет с живым:
       это pull, а не push. В лабе этот агент — ArgoCD. CI в кластер не ходит и ключей от него не имеет: он
